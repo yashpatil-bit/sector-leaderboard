@@ -15,55 +15,73 @@ import stocks
 
 URL = "https://mcp.nseindia.in/bhavcopy/cm/mcp"
 PAGE = pathlib.Path(__file__).with_name("index.html")
-MIN_INDICES = 35  # fewer than this means NSE's reply is incomplete
+MIN_SECTORS = 18  # fewer than this means NSE's reply is incomplete
 
-# NSE's name: short name shown on the page
-INDICES = {
-    "Nifty Auto": "Auto",
-    "Nifty Bank": "Bank",
-    "Nifty Energy": "Energy",
-    "Nifty FMCG": "FMCG",
-    "Nifty IT": "IT",
-    "Nifty Media": "Media",
-    "Nifty Metal": "Metal",
-    "Nifty Pharma": "Pharma",
-    "Nifty PSU Bank": "PSU Bank",
-    "Nifty Realty": "Realty",
-    "Nifty Private Bank": "Private Bank",
-    "Nifty Oil & Gas": "Oil & Gas",
-    "Nifty Consumer Durables": "Consumer Durables",
-    "Nifty Consumer Services": "Consumer Services",
-    "Nifty Capital Goods": "Capital Goods",
-    "Nifty Telecommunications": "Telecom",
-    "Nifty Chemicals": "Chemicals",
-    "Nifty Cement": "Cement",
-    "Nifty Power": "Power",
-    "Nifty Construction": "Construction",
-    "Nifty Retail": "Retail",
-    "Nifty Insurance": "Insurance",
-    "Nifty NBFC": "NBFC",
-    "Nifty Housing Finance": "Housing Finance",
-    "Nifty Hospitals": "Hospitals",
-    "Nifty Sugar & Ethanol": "Sugar & Ethanol",
-    "Nifty Small Finance Banks & Microfinance Institutions": "Small Finance & Microfinance",
-    "Nifty Capital Markets": "Capital Markets",
-    "Nifty India Defence": "Defence",
-    "Nifty India Railways PSU": "Railways PSU",
-    "Nifty EV & New Age Automotive": "EV & New Age Auto",
-    "Nifty India Digital": "Digital",
-    "Nifty India Internet": "Internet",
-    "Nifty India Tourism": "Tourism",
-    "Nifty Rural": "Rural",
-    "Nifty Transportation & Logistics": "Transport & Logistics",
-    "Nifty India Manufacturing": "Manufacturing",
-    "Nifty Infrastructure": "Infrastructure",
-    "Nifty CPSE": "CPSE",
-    "Nifty Commodities": "Commodities",
-    "Nifty India Consumption": "Consumption",
-    "Nifty AI Catalysts": "AI Catalysts",
-    "Nifty REITs & InvITs": "REITs & InvITs",
-    "Nifty Healthcare Index": "Healthcare",
+# The 20 sectors on the page, each with the smaller indices merged into it.
+# A sector's return is always its own NSE index. Merged indices are listed in
+# its panel, and their stocks join the sector that fits their industry.
+# NSE's name: (short name, {merged NSE name: short name})
+SECTORS = {
+    "Nifty Private Bank": ("Private Bank", {}),
+    "Nifty Bank": ("Bank", {}),
+    "Nifty PSU Bank": ("PSU Bank", {}),
+    "Nifty Financial Services": ("Financial Services", {
+        "Nifty NBFC": "NBFC",
+        "Nifty Housing Finance": "Housing Finance",
+        "Nifty Insurance": "Insurance",
+        "Nifty Small Finance Banks & Microfinance Institutions": "Small Finance & Microfinance",
+    }),
+    "Nifty Capital Markets": ("Capital Markets", {}),
+    "Nifty IT": ("IT", {
+        "Nifty India Digital": "Digital",
+        "Nifty AI Catalysts": "AI Catalysts",
+    }),
+    "Nifty Auto": ("Auto", {
+        "Nifty EV & New Age Automotive": "EV & New Age Auto",
+    }),
+    "Nifty Pharma": ("Pharma", {
+        "Nifty Healthcare Index": "Healthcare",
+        "Nifty Hospitals": "Hospitals",
+    }),
+    "Nifty FMCG": ("FMCG", {
+        "Nifty Sugar & Ethanol": "Sugar & Ethanol",
+    }),
+    "Nifty India Consumption": ("Consumption", {
+        "Nifty Rural": "Rural",
+    }),
+    "Nifty Consumer Durables": ("Consumer Durables", {}),
+    "Nifty Services Sector": ("Services", {
+        "Nifty Consumer Services": "Consumer Services",
+        "Nifty Retail": "Retail",
+        "Nifty India Tourism": "Tourism",
+        "Nifty India Internet": "Internet",
+        "Nifty Telecommunications": "Telecom",
+        "Nifty Media": "Media",
+        "Nifty Transportation & Logistics": "Transport & Logistics",
+    }),
+    "Nifty Energy": ("Energy", {
+        "Nifty Oil & Gas": "Oil & Gas",
+        "Nifty Power": "Power",
+        "Nifty CPSE": "CPSE",
+    }),
+    "Nifty Metal": ("Metal", {
+        "Nifty Commodities": "Commodities",
+    }),
+    "Nifty Cement": ("Cement", {}),
+    "Nifty Chemicals": ("Chemicals", {}),
+    "Nifty Realty": ("Realty", {
+        "Nifty REITs & InvITs": "REITs & InvITs",
+    }),
+    "Nifty Infrastructure": ("Infrastructure", {
+        "Nifty Construction": "Construction",
+        "Nifty India Railways PSU": "Railways PSU",
+    }),
+    "Nifty Capital Goods": ("Capital Goods", {
+        "Nifty India Manufacturing": "Manufacturing",
+    }),
+    "Nifty India Defence": ("Defence", {}),
 }
+NAMES = {n: short for n, (short, _) in SECTORS.items()}
 
 
 class Nse:
@@ -160,23 +178,28 @@ def main():
     for period, ((start, before), (earlier_start, earlier)) in snapshots.items():
         if not latest > start > earlier_start:
             sys.exit(f"{period}: dates are out of order: {latest}, {start}, {earlier_start}")
-        count = sum(n in now and n in before and n in earlier for n in INDICES)
-        print(f"{period}: {latest}, {start}, {earlier_start}: {count} of {len(INDICES)} indices")
-        if count < MIN_INDICES:
-            sys.exit("Too few indices, so the page was left unchanged")
+        count = sum(n in now and n in before and n in earlier for n in SECTORS)
+        print(f"{period}: {latest}, {start}, {earlier_start}: {count} of {len(SECTORS)} sectors")
+        if count < MIN_SECTORS:
+            sys.exit("Too few sectors, so the page was left unchanged")
         dates[period] = [str(start), str(earlier_start)]
 
     # A missing value stays null, never guessed. The page then leaves that
     # index out of the period that needs it.
     columns = [now] + [closes for pair in snapshots.values() for _, closes in pair]
-    rows = [[short] + [c.get(n) for c in columns] for n, short in INDICES.items() if n in now]
+    def row(name, short):
+        return [short] + [c.get(name) for c in columns]
+
+    rows = [row(n, short) for n, short in NAMES.items() if n in now]
+    parts = {short: [row(n, s) for n, s in merged.items() if n in now]
+             for short, merged in SECTORS.values() if merged}
 
     page = PAGE.read_text(encoding="utf-8")
     shown = re.search(r'"latest": "([\d-]+)"', page)
     if shown and str(latest) < shown[1]:
         sys.exit(f"NSE returned {latest}, older than the page's {shown[1]}")
     try:
-        moves, sectors = stocks.fetch(Nse, latest, {p: pair[0][0] for p, pair in snapshots.items()})
+        moves, sectors = stocks.fetch(Nse, NAMES, latest, {p: pair[0][0] for p, pair in snapshots.items()})
         problem = None
     except Exception as e:  # the sector ranking is still worth publishing
         moves, sectors, problem = {}, {}, f"Stock data failed, so the page has none: {e!r}"
@@ -185,9 +208,11 @@ def main():
         return ",\n".join(items).replace("<", "\\u003c")  # keep text from closing the script tag
 
     data = lines(json.dumps(r) for r in rows)
+    part_data = lines(f"{json.dumps(k)}:{json.dumps(v)}" for k, v in parts.items())
     stock_data = lines(f"{json.dumps(k)}:{json.dumps(v)}" for k, v in moves.items())
-    sector_data = lines(f"{json.dumps(INDICES[k])}:{json.dumps(v)}" for k, v in sectors.items())
+    sector_data = lines(f"{json.dumps(NAMES[k])}:{json.dumps(v)}" for k, v in sectors.items())
     block = f"const DATES={json.dumps(dates)};\nconst DATA=[\n{data}\n];\n"
+    block += f"const MERGED={{\n{part_data}\n}};\n"
     block += f"const STOCKS={{\n{stock_data}\n}};\nconst SECTORS={{\n{sector_data}\n}};\n"
     new, count = re.subn(r"(// DATA-START[^\n]*\n).*?(// DATA-END)",
                          lambda m: m[1] + block + m[2], page, flags=re.S)

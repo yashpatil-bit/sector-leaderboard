@@ -1,6 +1,8 @@
 # Sector leaderboard
 
-Ranks NSE sector and theme indices by return over the latest day, week or month, and shows how many places each one moved since the period before. Tapping a sector shows its five biggest rising and falling stocks.
+Ranks 20 major NSE sectors by return over the latest day, week or month, and shows how many places each one moved since the period before. Tapping a sector shows its five biggest rising and falling stocks.
+
+Smaller NSE indices are merged into these 20. Each sector's return is its own NSE index, the merged ones are listed in its panel, and their stocks join the sector that fits their industry. The grouping is `SECTORS` in `update.py`.
 
 - `index.html` is the whole page, including its numbers.
 - `update.py` fetches the latest closes from NSE's public MCP server and rewrites those numbers.
