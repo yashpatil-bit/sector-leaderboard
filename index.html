@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Sector leaderboard</title>
+<meta name="claude:search" content="A phone-sized leaderboard ranking 44 NSE Nifty sector and theme indices by weekly return, with places gained or lost since the week before. Cards slide from last week's order to this week's, and buttons sort by top ranked or most improved. Dark page with rounded cards, one green and one red. Also called a sector rotation tracker.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#070A14;color:#fff;font:15px/1.4 Sora,system-ui,sans-serif}
+main{max-width:480px;margin:auto;padding:24px 16px 40px}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+h1{font-size:25px;line-height:1.1;margin:0}
+header time,.cap,footer{color:#b4bccf;font-size:13px}
+nav{display:flex;gap:8px;margin:18px 0 14px}
+button{flex:1 1 auto;min-height:44px;padding:0 10px;border:0;border-radius:22px;background:#1A2030;color:#fff;font:600 13px Sora,system-ui,sans-serif;white-space:nowrap;cursor:pointer}
+button[aria-pressed=true]{background:#1570E0}
+button:focus-visible{outline:3px solid #8fc2ff;outline-offset:2px}
+.cap{display:flex;justify-content:space-between;padding:0 4px 8px}
+ol{list-style:none;margin:0;padding:0;position:relative}
+li{position:absolute;inset:0 0 auto;height:60px;display:grid;grid-template-columns:30px minmax(0,1fr) 62px 52px;gap:8px;align-items:center;padding:0 14px;border-radius:16px;background:#1A2030}
+li b{font-size:17px;color:#c6cde0}
+.n{font-weight:600;line-height:1.2}
+.n small{display:block;font-size:13px}
+.p,.m{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.p{font-size:14px}
+.m{font-weight:700}
+.up{color:#2ee59d}.down{color:#ff8a80}
+.jump,.fall{z-index:1}
+.jump{background:#22e08e}.fall{background:#ff6262}
+.jump *,.fall *{color:#070A14}
+footer{margin-top:18px}
+</style></head><body><main>
+<header><h1>Sector leaderboard</h1><time id="date"></time></header>
+<nav><button id="top">Top ranked</button><button id="imp">Most improved</button><button id="play">Play again</button></nav>
+<div class="cap"><span id="cap" aria-live="polite"></span><span>Places moved</span></div>
+<ol id="list"></ol>
+<footer id="foot"></footer>
+</main>
+<script>
+{
+// NSE end-of-day snapshots: [short name, latest close, close 7 days before, close 14 days before]
+// DATA-START (update.py rewrites everything between these markers)
+const DATES=["2026-12-24", "2026-12-17", "2026-12-10"];
+const DATA=[
+["Auto", 27921.15, 28436.25, 28235.9],
+["Bank", 62977.1, 63579.75, 63869.55],
+["Energy", 36057.3, 36451.7, 36734.0],
+["FMCG", 47574.65, 48883.05, 49034.35],
+["IT", 31582.5, 32258.3, 34495.1],
+["Media", 1588.5, 1636.45, 1646.75],
+["Metal", 11410.95, 11590.85, 11744.85],
+["Pharma", 31476.7, 31231.5, 30259.0],
+["PSU Bank", 9227.85, 9284.55, 9790.1],
+["Realty", 915.75, 947.05, 936.0],
+["Private Bank", 31260.45, 31747.9, 31461.35],
+["Oil & Gas", 10952.85, 10939.1, 11200.9],
+["Consumer Durables", 37282.8, 38008.35, 38247.2],
+["Consumer Services", 3838.08, 3909.04, 3891.67],
+["Capital Goods", 15599.01, 15965.63, 15921.5],
+["Telecom", 3393.89, 3493.94, 3548.29],
+["Chemicals", 28736.65, 29453.75, 29832.05],
+["Cement", 13233.25, 13638.0, 14005.05],
+["Power", 7853.1, 7948.55, 7950.0],
+["Construction", 11012.57, 11024.02, 11055.67],
+["Retail", 3228.7, 3280.02, 3267.44],
+["Insurance", 1829.94, 1866.43, 1841.24],
+["NBFC", 51954.52, 52257.21, 53107.03],
+["Housing Finance", 663.09, 666.35, 675.74],
+["Hospitals", 4667.85, 4693.39, 4539.69],
+["Sugar & Ethanol", 2275.57, 2325.91, 2444.81],
+["Small Finance & Microfinance", 1070.13, 1081.43, 1093.54],
+["Capital Markets", 6071.4, 6073.3, 6088.45],
+["Defence", 9779.5, 9760.85, 9772.9],
+["Railways PSU", 2458.15, 2491.5, 2509.3],
+["EV & New Age Auto", 3201.7, 3262.05, 3263.9],
+["Digital", 8702.75, 8898.8, 9162.45],
+["Internet", 1484.0, 1505.55, 1500.65],
+["Tourism", 8163.0, 8461.55, 8466.1],
+["Rural", 14934.95, 15230.75, 15281.6],
+["Transport & Logistics", 26276.25, 26838.25, 26672.3],
+["Manufacturing", 15997.2, 16213.4, 16131.2],
+["Infrastructure", 9126.8, 9336.25, 9311.75],
+["CPSE", 6190.7, 6234.55, 6227.6],
+["Commodities", 9009.85, 9136.3, 9234.8],
+["Consumption", 12139.0, 12408.0, 12319.65],
+["AI Catalysts", 1010.69, 1035.22, 1036.2],
+["REITs & InvITs", 1383.01, 1378.54, 1376.45],
+["Healthcare", 19085.25, 19024.9, 18401.7]
+];
+// DATA-END
+const $=i=>document.getElementById(i),STEP=68;
+const day=(s,y)=>new Date(s+'T00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',...(y&&{year:'numeric'})});
+const rows=DATA.map(([name,a,b,c])=>({name,now:(a/b-1)*100,prev:(b/c-1)*100}));
+const rank=(k,r)=>[...rows].sort((x,y)=>y[k]-x[k]).forEach((x,i)=>x[r]=i+1);
+rank('now','rank');rank('prev','last');
+rows.forEach(r=>r.moved=r.last-r.rank);
+const hi=Math.max(...rows.map(r=>r.moved)),lo=Math.min(...rows.map(r=>r.moved));
+const esc=s=>s.replace(/&/g,'&amp;');
+const list=$('list');
+list.style.height=rows.length*STEP+'px';
+rows.sort((a,b)=>a.rank-b.rank);
+list.innerHTML=rows.map(r=>{
+  const c=r.moved===hi?'jump':r.moved===lo?'fall':'',m=r.moved;
+  return `<li class="${c}"><b></b><span class="n">${esc(r.name)}${c?`<small>Biggest ${c}</small>`:''}</span><span class="p">${(r.now<0?'−':'+')+Math.abs(r.now).toFixed(2)}%</span><span class="m ${m>0?'up':m<0?'down':''}" aria-label="${m>0?'up':m<0?'down':'no change'} ${m?Math.abs(m):''}">${m>0?'▲ ':m<0?'▼ ':''}${m?Math.abs(m):'–'}</span></li>`}).join('');
+rows.forEach((r,i)=>r.el=list.children[i]);
+const still=matchMedia('(prefers-reduced-motion:reduce)');
+let timer;
+function place(cmp,ms,key){
+  [...rows].sort(cmp).forEach((r,i)=>{
+    r.el.style.transition=ms&&!still.matches?`transform ${ms}ms cubic-bezier(.45,0,.2,1)`:'none';
+    r.el.style.transform=`translateY(${i*STEP}px)`;
+    r.el.firstChild.textContent=r[key];
+  });
+}
+function mark(id,text){$('top').setAttribute('aria-pressed',id==='top');$('imp').setAttribute('aria-pressed',id==='imp');$('cap').textContent=text}
+const byRank=(a,b)=>a.rank-b.rank;
+function play(){
+  clearTimeout(timer);
+  mark('top',"Last week's order");
+  place((a,b)=>a.last-b.last,0,'last');
+  timer=setTimeout(()=>{mark('top','This week');place(byRank,2000,'rank')},1000);
+}
+$('top').onclick=()=>{clearTimeout(timer);mark('top','This week');place(byRank,700,'rank')};
+$('imp').onclick=()=>{clearTimeout(timer);mark('imp','Biggest climbers first');place((a,b)=>b.moved-a.moved||a.rank-b.rank,700,'rank')};
+$('play').onclick=play;
+$('date').textContent=day(DATES[0],1);
+$('foot').textContent=`This week: ${day(DATES[1])} to ${day(DATES[0])}. Last week: ${day(DATES[2])} to ${day(DATES[1])}. Source: NSE closing values. For learning only, not investment advice.`;
+play();
+}
+</script></body></html>

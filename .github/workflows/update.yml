@@ -1,0 +1,59 @@
+name: Update leaderboard
+
+on:
+  schedule:
+    # UTC. 7:37 pm and 10:37 pm IST, Monday to Friday.
+    - cron: "7 14 * * 1-5"
+    - cron: "7 17 * * 1-5"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: leaderboard
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # If NSE can't be reached, the last good page is still published
+      # and the run is marked as failed at the end.
+      - name: Get the latest NSE closes
+        id: data
+        continue-on-error: true
+        run: python3 update.py
+
+      - name: Save the new numbers
+        run: |
+          if ! git diff --quiet -- index.html; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Update NSE closes" -- index.html
+            git push
+          fi
+
+      - name: Collect the page
+        run: mkdir _site && cp index.html _site/
+
+      - uses: actions/upload-pages-artifact@v5
+
+      - uses: actions/deploy-pages@v5
+        id: deploy
+
+      - name: Report a failed update
+        if: steps.data.outcome == 'failure'
+        run: |
+          echo "::error::NSE update failed, so the page still shows the previous numbers."
+          exit 1
