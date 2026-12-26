@@ -3,6 +3,7 @@
 Uses only the Python standard library. If anything looks wrong it exits with
 an error and leaves index.html exactly as it was.
 """
+import calendar
 import datetime as dt
 import json
 import pathlib
@@ -132,28 +133,46 @@ class Nse:
         return day, {i["indexName"]: i["close"] for i in snapshot["indices"] if i.get("close")}
 
 
+def months_before(day, n):
+    """Same day n months earlier, or that month's last day if it is shorter."""
+    year, month = divmod(day.year * 12 + day.month - 1 - n, 12)
+    last = calendar.monthrange(year, month + 1)[1]
+    return dt.date(year, month + 1, min(day.day, last))
+
+
 def main():
     nse = Nse()
     latest, now = nse.closes("today")
-    week, before = nse.closes(str(latest - dt.timedelta(days=7)))
-    fortnight, earlier = nse.closes(str(latest - dt.timedelta(days=14)))
-    if not latest > week > fortnight:
-        sys.exit(f"Dates are out of order: {latest}, {week}, {fortnight}")
+    one = dt.timedelta(days=1)
 
-    # An index with a missing value is left out, never guessed.
-    rows = [[short, now[n], before[n], earlier[n]] for n, short in INDICES.items()
-            if n in now and n in before and n in earlier]
-    print(f"{latest}: {len(rows)} of {len(INDICES)} indices")
-    if len(rows) < MIN_INDICES:
-        sys.exit("Too few indices, so the page was left unchanged")
+    # NSE returns the nearest earlier trading day when a date is a holiday.
+    day1 = nse.closes(str(latest - one))
+    snapshots = {
+        "day": [day1, nse.closes(str(day1[0] - one))],
+        "week": [nse.closes(str(latest - 7 * one)), nse.closes(str(latest - 14 * one))],
+        "month": [nse.closes(str(months_before(latest, 1))), nse.closes(str(months_before(latest, 2)))],
+    }
+    dates = {"latest": str(latest)}
+    for period, ((start, before), (earlier_start, earlier)) in snapshots.items():
+        if not latest > start > earlier_start:
+            sys.exit(f"{period}: dates are out of order: {latest}, {start}, {earlier_start}")
+        count = sum(n in now and n in before and n in earlier for n in INDICES)
+        print(f"{period}: {latest}, {start}, {earlier_start}: {count} of {len(INDICES)} indices")
+        if count < MIN_INDICES:
+            sys.exit("Too few indices, so the page was left unchanged")
+        dates[period] = [str(start), str(earlier_start)]
+
+    # A missing value stays null, never guessed. The page then leaves that
+    # index out of the period that needs it.
+    columns = [now] + [closes for pair in snapshots.values() for _, closes in pair]
+    rows = [[short] + [c.get(n) for c in columns] for n, short in INDICES.items() if n in now]
 
     page = PAGE.read_text(encoding="utf-8")
-    shown = re.search(r"const DATES=\[[\"']([\d-]+)", page)
+    shown = re.search(r'"latest": "([\d-]+)"', page)
     if shown and str(latest) < shown[1]:
         sys.exit(f"NSE returned {latest}, older than the page's {shown[1]}")
-    dates = json.dumps([str(latest), str(week), str(fortnight)])
     data = ",\n".join(json.dumps(r) for r in rows)
-    block = f"const DATES={dates};\nconst DATA=[\n{data}\n];\n"
+    block = f"const DATES={json.dumps(dates)};\nconst DATA=[\n{data}\n];\n"
     new, count = re.subn(r"(// DATA-START[^\n]*\n).*?(// DATA-END)",
                          lambda m: m[1] + block + m[2], page, flags=re.S)
     if count != 1:

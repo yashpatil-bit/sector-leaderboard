@@ -1,6 +1,6 @@
 # Sector leaderboard
 
-Ranks NSE sector and theme indices by weekly return, and shows how many places each one moved since the week before.
+Ranks NSE sector and theme indices by return over the latest day, week or month, and shows how many places each one moved since the period before.
 
 - `index.html` is the whole page, including its numbers.
 - `update.py` fetches the latest closes from NSE's public MCP server and rewrites those numbers.

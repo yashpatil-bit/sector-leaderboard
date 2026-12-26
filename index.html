@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Sector leaderboard</title>
-<meta name="claude:search" content="A phone-sized leaderboard ranking 44 NSE Nifty sector and theme indices by weekly return, with places gained or lost since the week before. Cards slide from last week's order to this week's, and buttons sort by top ranked or most improved. Dark page with rounded cards, one green and one red. Also called a sector rotation tracker.">
+<meta name="claude:search" content="A phone-sized leaderboard ranking 44 NSE Nifty sector and theme indices by daily, weekly or monthly return, with places gained or lost since the period before. Cards slide from the old order to the new one, and buttons switch the period and sort by top ranked or most improved. Dark page with rounded cards, one green and one red. Also called a sector rotation tracker.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap">
 <style>
@@ -12,7 +12,9 @@ main{max-width:480px;margin:auto;padding:24px 16px 40px}
 header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
 h1{font-size:25px;line-height:1.1;margin:0}
 header time,.cap,footer{color:#b4bccf;font-size:13px}
-nav{display:flex;gap:8px;margin:18px 0 14px}
+nav{display:flex;gap:8px;margin:10px 0 14px}
+.per{gap:4px;margin:18px 0 0;padding:4px;border-radius:26px;background:#1A2030}
+.per button{flex:1 1 0;background:none}
 button{flex:1 1 auto;min-height:44px;padding:0 10px;border:0;border-radius:22px;background:#1A2030;color:#fff;font:600 13px Sora,system-ui,sans-serif;white-space:nowrap;cursor:pointer}
 button[aria-pressed=true]{background:#1570E0}
 button:focus-visible{outline:3px solid #8fc2ff;outline-offset:2px}
@@ -32,80 +34,94 @@ li b{font-size:17px;color:#c6cde0}
 footer{margin-top:18px}
 </style></head><body><main>
 <header><h1>Sector leaderboard</h1><time id="date"></time></header>
-<nav><button id="top">Top ranked</button><button id="imp">Most improved</button><button id="play">Play again</button></nav>
+<nav class="per" aria-label="Period"><button id="day">Day</button><button id="week">Week</button><button id="month">Month</button></nav>
+<nav aria-label="Order"><button id="top">Top ranked</button><button id="imp">Most improved</button><button id="play">Play again</button></nav>
 <div class="cap"><span id="cap" aria-live="polite"></span><span>Places moved</span></div>
 <ol id="list"></ol>
 <footer id="foot"></footer>
 </main>
 <script>
 {
-// NSE end-of-day snapshots: [short name, latest close, close 7 days before, close 14 days before]
+// NSE closes: [short name, latest, day before, 2 days before, 7 days before, 14 days before, 1 month before, 2 months before]
 // DATA-START (update.py rewrites everything between these markers)
-const DATES=["2026-12-24", "2026-12-17", "2026-12-10"];
+const DATES={"latest": "2026-12-24", "day": ["2026-12-23", "2026-12-22"], "week": ["2026-12-17", "2026-12-10"], "month": ["2026-11-23", "2026-10-23"]};
 const DATA=[
-["Auto", 27921.15, 28436.25, 28235.9],
-["Bank", 62977.1, 63579.75, 63869.55],
-["Energy", 36057.3, 36451.7, 36734.0],
-["FMCG", 47574.65, 48883.05, 49034.35],
-["IT", 31582.5, 32258.3, 34495.1],
-["Media", 1588.5, 1636.45, 1646.75],
-["Metal", 11410.95, 11590.85, 11744.85],
-["Pharma", 31476.7, 31231.5, 30259.0],
-["PSU Bank", 9227.85, 9284.55, 9790.1],
-["Realty", 915.75, 947.05, 936.0],
-["Private Bank", 31260.45, 31747.9, 31461.35],
-["Oil & Gas", 10952.85, 10939.1, 11200.9],
-["Consumer Durables", 37282.8, 38008.35, 38247.2],
-["Consumer Services", 3838.08, 3909.04, 3891.67],
-["Capital Goods", 15599.01, 15965.63, 15921.5],
-["Telecom", 3393.89, 3493.94, 3548.29],
-["Chemicals", 28736.65, 29453.75, 29832.05],
-["Cement", 13233.25, 13638.0, 14005.05],
-["Power", 7853.1, 7948.55, 7950.0],
-["Construction", 11012.57, 11024.02, 11055.67],
-["Retail", 3228.7, 3280.02, 3267.44],
-["Insurance", 1829.94, 1866.43, 1841.24],
-["NBFC", 51954.52, 52257.21, 53107.03],
-["Housing Finance", 663.09, 666.35, 675.74],
-["Hospitals", 4667.85, 4693.39, 4539.69],
-["Sugar & Ethanol", 2275.57, 2325.91, 2444.81],
-["Small Finance & Microfinance", 1070.13, 1081.43, 1093.54],
-["Capital Markets", 6071.4, 6073.3, 6088.45],
-["Defence", 9779.5, 9760.85, 9772.9],
-["Railways PSU", 2458.15, 2491.5, 2509.3],
-["EV & New Age Auto", 3201.7, 3262.05, 3263.9],
-["Digital", 8702.75, 8898.8, 9162.45],
-["Internet", 1484.0, 1505.55, 1500.65],
-["Tourism", 8163.0, 8461.55, 8466.1],
-["Rural", 14934.95, 15230.75, 15281.6],
-["Transport & Logistics", 26276.25, 26838.25, 26672.3],
-["Manufacturing", 15997.2, 16213.4, 16131.2],
-["Infrastructure", 9126.8, 9336.25, 9311.75],
-["CPSE", 6190.7, 6234.55, 6227.6],
-["Commodities", 9009.85, 9136.3, 9234.8],
-["Consumption", 12139.0, 12408.0, 12319.65],
-["AI Catalysts", 1010.69, 1035.22, 1036.2],
-["REITs & InvITs", 1383.01, 1378.54, 1376.45],
-["Healthcare", 19085.25, 19024.9, 18401.7]
+["Auto", 27921.15, 28382.9, 28111.3, 28436.25, 28235.9, 28490.7, 24862.3],
+["Bank", 62977.1, 62990.5, 62739.0, 63579.75, 63869.55, 62585.35, 54287.35],
+["Energy", 36057.3, 36208.8, 36131.9, 36451.7, 36734.0, 36655.1, 34520.05],
+["FMCG", 47574.65, 48589.85, 48290.85, 48883.05, 49034.35, 48312.55, 42680.7],
+["IT", 31582.5, 32353.1, 32772.1, 32258.3, 34495.1, 31850.8, 31995.5],
+["Media", 1588.5, 1595.9, 1582.6, 1636.45, 1646.75, 1749.2, 1563.4],
+["Metal", 11410.95, 11433.3, 11417.95, 11590.85, 11744.85, 11819.25, 11478.2],
+["Pharma", 31476.7, 31650.4, 31460.85, 31231.5, 30259.0, 28288.85, 25329.45],
+["PSU Bank", 9227.85, 9247.9, 9164.0, 9284.55, 9790.1, 9559.65, 8070.7],
+["Realty", 915.75, 933.9, 924.45, 947.05, 936.0, 941.85, 784.35],
+["Private Bank", 31260.45, 31289.4, 31222.15, 31747.9, 31461.35, 30659.85, 26656.3],
+["Oil & Gas", 10952.85, 10993.65, 10958.6, 10939.1, 11200.9, 11306.9, 10380.55],
+["Consumer Durables", 37282.8, 37725.1, 37819.5, 38008.35, 38247.2, 38715.25, 33922.0],
+["Consumer Services", 3838.08, 3870.14, 3843.84, 3909.04, 3891.67, 3735.15, 3368.45],
+["Capital Goods", 15599.01, 15787.16, 15756.81, 15965.63, 15921.5, 15435.0, 15042.62],
+["Telecom", 3393.89, 3432.17, 3409.62, 3493.94, 3548.29, 3614.7, 3674.03],
+["Chemicals", 28736.65, 28826.05, 28678.05, 29453.75, 29832.05, 28414.2, 26325.0],
+["Cement", 13233.25, 13324.85, 13208.85, 13638.0, 14005.05, 14669.15, 13446.15],
+["Power", 7853.1, 7865.42, 7868.58, 7948.55, 7950.0, 8242.04, 7628.24],
+["Construction", 11012.57, 11051.71, 11026.08, 11024.02, 11055.67, 11218.32, 10326.71],
+["Retail", 3228.7, 3254.77, 3233.76, 3280.02, 3267.44, 3127.38, 2835.94],
+["Insurance", 1829.94, 1834.93, 1837.71, 1866.43, 1841.24, 1856.01, 1697.56],
+["NBFC", 51954.52, 52133.11, 51469.02, 52257.21, 53107.03, 55647.61, 49032.13],
+["Housing Finance", 663.09, 649.82, 643.87, 666.35, 675.74, 706.93, 655.78],
+["Hospitals", 4667.85, 4689.73, 4694.87, 4693.39, 4539.69, 4501.08, 3714.76],
+["Sugar & Ethanol", 2275.57, 2284.47, 2282.13, 2325.91, 2444.81, 2376.04, 2361.97],
+["Small Finance & Microfinance", 1070.13, 1056.9, 1046.78, 1081.43, 1093.54, 1183.56, 1161.92],
+["Capital Markets", 6071.4, 6153.9, 6119.8, 6073.3, 6088.45, 5740.05, 4930.05],
+["Defence", 9779.5, 9915.85, 9946.55, 9760.85, 9772.9, 8839.95, 8561.2],
+["Railways PSU", 2458.15, 2470.15, 2465.1, 2491.5, 2509.3, 2538.4, 2419.45],
+["EV & New Age Auto", 3201.7, 3244.45, 3204.85, 3262.05, 3263.9, 3208.95, 2839.4],
+["Digital", 8702.75, 8872.05, 8895.1, 8898.8, 9162.45, 8694.75, 8425.0],
+["Internet", 1484.0, 1501.9, 1485.7, 1505.55, 1500.65, 1411.6, 1285.1],
+["Tourism", 8163.0, 8242.45, 8236.9, 8461.55, 8466.1, 8421.8, 7356.85],
+["Rural", 14934.95, 15106.6, 15039.45, 15230.75, 15281.6, 15604.05, 13785.3],
+["Transport & Logistics", 26276.25, 26647.65, 26369.15, 26838.25, 26672.3, 26496.2, 23185.15],
+["Manufacturing", 15997.2, 16163.9, 16097.35, 16213.4, 16131.2, 15867.7, 14516.75],
+["Infrastructure", 9126.8, 9228.95, 9213.6, 9336.25, 9311.75, 9530.35, 8554.25],
+["CPSE", 6190.7, 6255.75, 6262.75, 6234.55, 6227.6, 6146.3, 5878.45],
+["Commodities", 9009.85, 9039.25, 9031.15, 9136.3, 9234.8, 9392.25, 8792.3],
+["Consumption", 12139.0, 12319.7, 12276.35, 12408.0, 12319.65, 12262.25, 10726.75],
+["AI Catalysts", 1010.69, 1017.66, 1017.53, 1035.22, 1036.2, 1033.13, 971.18],
+["REITs & InvITs", 1383.01, 1380.22, 1373.05, 1378.54, 1376.45, 1382.16, 1354.3],
+["Healthcare", 19085.25, 19208.6, 19150.1, 19024.9, 18401.7, 17432.2, 15387.0]
 ];
 // DATA-END
 const $=i=>document.getElementById(i),STEP=68;
 const day=(s,y)=>new Date(s+'T00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',...(y&&{year:'numeric'})});
-const rows=DATA.map(([name,a,b,c])=>({name,now:(a/b-1)*100,prev:(b/c-1)*100}));
-const rank=(k,r)=>[...rows].sort((x,y)=>y[k]-x[k]).forEach((x,i)=>x[r]=i+1);
-rank('now','rank');rank('prev','last');
-rows.forEach(r=>r.moved=r.last-r.rank);
-const hi=Math.max(...rows.map(r=>r.moved)),lo=Math.min(...rows.map(r=>r.moved));
+const PERIODS={
+  day:{col:2,now:'Latest day',old:"Previous day's order",was:'Previous day'},
+  week:{col:4,now:'This week',old:"Last week's order",was:'Last week'},
+  month:{col:6,now:'Past month',old:"Previous month's order",was:'Month before'}
+};
 const esc=s=>s.replace(/&/g,'&amp;');
 const list=$('list');
-list.style.height=rows.length*STEP+'px';
-rows.sort((a,b)=>a.rank-b.rank);
-list.innerHTML=rows.map(r=>{
-  const c=r.moved===hi?'jump':r.moved===lo?'fall':'',m=r.moved;
-  return `<li class="${c}"><b></b><span class="n">${esc(r.name)}${c?`<small>Biggest ${c}</small>`:''}</span><span class="p">${(r.now<0?'−':'+')+Math.abs(r.now).toFixed(2)}%</span><span class="m ${m>0?'up':m<0?'down':''}" aria-label="${m>0?'up':m<0?'down':'no change'} ${m?Math.abs(m):''}">${m>0?'▲ ':m<0?'▼ ':''}${m?Math.abs(m):'–'}</span></li>`}).join('');
-rows.forEach((r,i)=>r.el=list.children[i]);
 const still=matchMedia('(prefers-reduced-motion:reduce)');
-let timer;
+let timer,rows=[],period='week',mode='top';
+// Rank every index for one period and draw its cards.
+function load(id){
+  period=id;
+  const c=PERIODS[id].col;
+  rows=DATA.filter(r=>r[1]&&r[c]&&r[c+1]).map(r=>({name:r[0],now:(r[1]/r[c]-1)*100,prev:(r[c]/r[c+1]-1)*100}));
+  const rank=(k,r)=>[...rows].sort((x,y)=>y[k]-x[k]).forEach((x,i)=>x[r]=i+1);
+  rank('now','rank');rank('prev','last');
+  rows.forEach(r=>r.moved=r.last-r.rank);
+  const hi=Math.max(...rows.map(r=>r.moved)),lo=Math.min(...rows.map(r=>r.moved));
+  rows.sort((a,b)=>a.rank-b.rank);
+  list.style.height=rows.length*STEP+'px';
+  list.innerHTML=rows.map(r=>{
+    const c=r.moved===hi?'jump':r.moved===lo?'fall':'',m=r.moved;
+    return `<li class="${c}"><b></b><span class="n">${esc(r.name)}${c?`<small>Biggest ${c}</small>`:''}</span><span class="p">${(r.now<0?'−':'+')+Math.abs(r.now).toFixed(2)}%</span><span class="m ${m>0?'up':m<0?'down':''}" aria-label="${m>0?'up':m<0?'down':'no change'} ${m?Math.abs(m):''}">${m>0?'▲ ':m<0?'▼ ':''}${m?Math.abs(m):'–'}</span></li>`}).join('');
+  rows.forEach((r,i)=>r.el=list.children[i]);
+  for(const p in PERIODS)$(p).setAttribute('aria-pressed',p===id);
+  const d=DATES[id],left=DATA.length-rows.length;
+  $('foot').textContent=`${PERIODS[id].now}: ${day(d[0])} to ${day(DATES.latest)}. ${PERIODS[id].was}: ${day(d[1])} to ${day(d[0])}. ${left?`${left} left out because NSE has no value for one of these dates. `:''}Source: NSE closing values. For learning only, not investment advice.`;
+}
 function place(cmp,ms,key){
   [...rows].sort(cmp).forEach((r,i)=>{
     r.el.style.transition=ms&&!still.matches?`transform ${ms}ms cubic-bezier(.45,0,.2,1)`:'none';
@@ -113,19 +129,21 @@ function place(cmp,ms,key){
     r.el.firstChild.textContent=r[key];
   });
 }
-function mark(id,text){$('top').setAttribute('aria-pressed',id==='top');$('imp').setAttribute('aria-pressed',id==='imp');$('cap').textContent=text}
-const byRank=(a,b)=>a.rank-b.rank;
+function mark(id,text){mode=id;$('top').setAttribute('aria-pressed',id==='top');$('imp').setAttribute('aria-pressed',id==='imp');$('cap').textContent=text}
+const best=ms=>{clearTimeout(timer);mark('top',PERIODS[period].now);place((a,b)=>a.rank-b.rank,ms,'rank')};
+const improved=ms=>{clearTimeout(timer);mark('imp',PERIODS[period].now+', biggest climbers first');place((a,b)=>b.moved-a.moved||a.rank-b.rank,ms,'rank')};
 function play(){
   clearTimeout(timer);
-  mark('top',"Last week's order");
+  mark('top',PERIODS[period].old);
   place((a,b)=>a.last-b.last,0,'last');
-  timer=setTimeout(()=>{mark('top','This week');place(byRank,2000,'rank')},1000);
+  timer=setTimeout(()=>best(2000),1000);
 }
-$('top').onclick=()=>{clearTimeout(timer);mark('top','This week');place(byRank,700,'rank')};
-$('imp').onclick=()=>{clearTimeout(timer);mark('imp','Biggest climbers first');place((a,b)=>b.moved-a.moved||a.rank-b.rank,700,'rank')};
+$('top').onclick=()=>best(700);
+$('imp').onclick=()=>improved(700);
 $('play').onclick=play;
-$('date').textContent=day(DATES[0],1);
-$('foot').textContent=`This week: ${day(DATES[1])} to ${day(DATES[0])}. Last week: ${day(DATES[2])} to ${day(DATES[1])}. Source: NSE closing values. For learning only, not investment advice.`;
+for(const p in PERIODS)$(p).onclick=()=>{load(p);mode==='imp'?improved(0):play()};
+$('date').textContent=day(DATES.latest,1);
+load('week');
 play();
 }
 </script></body></html>
