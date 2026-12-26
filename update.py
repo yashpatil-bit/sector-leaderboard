@@ -1,7 +1,7 @@
 """Fetch NSE index closes and rewrite the data block in index.html.
 
-Uses only the Python standard library. If anything looks wrong it exits with
-an error and leaves index.html exactly as it was.
+Uses only the Python standard library. If the sector data looks wrong it exits
+with an error and leaves index.html exactly as it was.
 """
 import calendar
 import datetime as dt
@@ -10,6 +10,8 @@ import pathlib
 import re
 import sys
 import urllib.request
+
+import stocks
 
 URL = "https://mcp.nseindia.in/bhavcopy/cm/mcp"
 PAGE = pathlib.Path(__file__).with_name("index.html")
@@ -121,14 +123,16 @@ class Nse:
                 return message["result"]
         raise RuntimeError("NSE sent no answer")
 
-    def closes(self, date):
-        """Return (actual trading date, {index name: close})."""
-        result = self.send("tools/call", {
-            "name": "get_index_snapshot", "arguments": {"date": date, "filter": ""}})
+    def call(self, tool, **arguments):
+        result = self.send("tools/call", {"name": tool, "arguments": arguments})
         text = "".join(c.get("text", "") for c in result.get("content", []))
         if result.get("isError"):
             raise RuntimeError(f"NSE error: {text[:300]}")
-        snapshot = json.loads(text)
+        return json.loads(text)
+
+    def closes(self, date):
+        """Return (actual trading date, {index name: close})."""
+        snapshot = self.call("get_index_snapshot", date=date, filter="")
         day = dt.date.fromisoformat(snapshot["date"])
         return day, {i["indexName"]: i["close"] for i in snapshot["indices"] if i.get("close")}
 
@@ -171,13 +175,27 @@ def main():
     shown = re.search(r'"latest": "([\d-]+)"', page)
     if shown and str(latest) < shown[1]:
         sys.exit(f"NSE returned {latest}, older than the page's {shown[1]}")
-    data = ",\n".join(json.dumps(r) for r in rows)
+    try:
+        moves, sectors = stocks.fetch(Nse, latest, {p: pair[0][0] for p, pair in snapshots.items()})
+        problem = None
+    except Exception as e:  # the sector ranking is still worth publishing
+        moves, sectors, problem = {}, {}, f"Stock data failed, so the page has none: {e!r}"
+
+    def lines(items):
+        return ",\n".join(items).replace("<", "\\u003c")  # keep text from closing the script tag
+
+    data = lines(json.dumps(r) for r in rows)
+    stock_data = lines(f"{json.dumps(k)}:{json.dumps(v)}" for k, v in moves.items())
+    sector_data = lines(f"{json.dumps(INDICES[k])}:{json.dumps(v)}" for k, v in sectors.items())
     block = f"const DATES={json.dumps(dates)};\nconst DATA=[\n{data}\n];\n"
+    block += f"const STOCKS={{\n{stock_data}\n}};\nconst SECTORS={{\n{sector_data}\n}};\n"
     new, count = re.subn(r"(// DATA-START[^\n]*\n).*?(// DATA-END)",
                          lambda m: m[1] + block + m[2], page, flags=re.S)
     if count != 1:
         sys.exit("Data markers not found in index.html")
     PAGE.write_text(new, encoding="utf-8")
+    if problem:
+        sys.exit(problem)
 
 
 if __name__ == "__main__":
